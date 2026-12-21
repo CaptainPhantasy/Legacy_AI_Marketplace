@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 
 const migration = readFileSync(
@@ -21,9 +22,32 @@ const adminActions = readFileSync(
 );
 
 describe("admin migration contract", () => {
-  it("removes email-derived authority and preserves prior grants by user ID", () => {
-    expect(initialSchema).not.toContain("GENERATED ALWAYS AS (email");
+  it("keeps the already-applied init migration byte-identical to its first commit", () => {
+    // Supabase records each applied migration's checksum; a byte change blocks
+    // every later `db push` on provisioned databases. Whatever else history
+    // holds, the file must currently read exactly as it was first committed.
+    const file = "supabase/migrations/20240101000000_init_schema.sql";
+    let first: string;
+    try {
+      first = execFileSync("git", ["log", "--diff-filter=A", "--format=%H", "--", file], {
+        encoding: "utf8",
+      })
+        .trim()
+        .split("\n")
+        .at(-1)!;
+    } catch {
+      return; // no git history in this checkout
+    }
+    const original = execFileSync("git", ["show", `${first}:${file}`], { encoding: "utf8" });
+    expect(initialSchema).toBe(original);
+  });
+
+  it("removes email-derived authority in the follow-up and preserves prior grants by user ID", () => {
+    // The legacy generated column stays in the init migration (see above); the
+    // harden migration backfills platform_admins from it and then drops it.
+    expect(initialSchema).toContain("is_admin BOOLEAN GENERATED ALWAYS AS (email");
     expect(migration).toContain("INSERT INTO public.platform_admins (user_id)");
+    expect(migration).toMatch(/WHERE is_admin = TRUE/);
     expect(migration).toContain(
       "ALTER TABLE public.profiles DROP COLUMN IF EXISTS is_admin",
     );
