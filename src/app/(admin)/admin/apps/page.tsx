@@ -3,6 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { Plus, ArrowLeft } from "lucide-react";
+import { aggregateCount } from "@/lib/aggregate-count";
 
 export default async function AdminAppsPage() {
   const supabase = await createClient();
@@ -63,12 +64,10 @@ export default async function AdminAppsPage() {
                 <div className="flex items-center gap-4">
                   <div className="text-right text-sm">
                     <p className="text-muted-foreground">
-                      {Array.isArray(app.versions) ? app.versions.length : 0}{" "}
-                      versions
+                      {aggregateCount(app.versions)} versions
                     </p>
                     <p className="text-muted-foreground">
-                      {Array.isArray(app.installs) ? app.installs.length : 0}{" "}
-                      installs
+                      {aggregateCount(app.installs)} installs
                     </p>
                   </div>
                   <span
